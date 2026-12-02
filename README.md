@@ -159,11 +159,7 @@ kubectl version --client
 Choose CPU, memory, and disk values that fit your machine. Example:
 
 ```bash
-minikube start \
-  --driver=docker \
-  --cpus=8 \
-  --memory=12288 \
-  --disk-size=60g
+minikube start --driver docker --container-runtime docker --gpus all --cpus 8 --memory 16384
 ```
 
 If your environment has a supported GPU passthrough configuration, configure Minikube and the container runtime accordingly. GPU access from a Minikube Docker driver is environment-dependent; do not assume that a host GPU being visible in `nvidia-smi` automatically makes it available to Kubernetes pods.
