@@ -99,7 +99,6 @@ flowchart TB
     └── simple.json
 ```
 
-> **Repository naming note:** The directory in the supplied tree is `kubernetes_mainfest` (with that spelling). The commands below use that exact directory name. If you rename it to `kubernetes_manifests`, update the commands accordingly. Also, the supplied deployment command refers to `qwen25-05b-kserve-monitoring.yaml`, while the supplied tree lists `qwen25-05b-monitoring.yaml`. Use the actual filename in your checkout; the examples below use `qwen25-05b-monitoring.yaml`.
 
 The benchmark outputs are stored in [`results/`](results/). They include CSV, JSON, HTML, and (for the concurrency and ramp profiles) PNG reports. Open the HTML files in a browser for the detailed GuideLLM reports.
 
