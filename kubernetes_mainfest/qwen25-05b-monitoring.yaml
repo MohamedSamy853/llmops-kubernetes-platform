@@ -1,0 +1,113 @@
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: qwen25-05b
+  namespace: llm-demo
+  annotations:
+    # "Standard" is the current name. On older KServe versions use "RawDeployment".
+    serving.kserve.io/deploymentMode: "Standard"
+
+    # KEDA is only supported in Standard/Raw mode
+    serving.kserve.io/autoscalerClass: "keda"
+
+    # Both OFF: the controller otherwise overwrites prometheus.io/port with 9088
+    # (queue-proxy aggregator), which does not exist in Standard mode.
+    # The PodMonitor below does the real scraping.
+    serving.kserve.io/enable-prometheus-scraping: "false"
+    serving.kserve.io/enable-metric-aggregation: "false"
+
+    # vLLM served by the KServe huggingface runtime exposes /metrics on 8080.
+    # (9091 = queue-proxy, 9088 = aggregator; neither exists in Standard mode.)
+    prometheus.kserve.io/port: "8080"
+    prometheus.kserve.io/path: "/metrics"
+    prometheus.io/scrape: "true"
+    prometheus.io/path: "/metrics"
+    prometheus.io/port: "8080"
+    prometheus.io/scheme: "http"
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 2
+
+    autoScaling:
+      metrics:
+        - type: External
+          external:
+            metric:
+              backend: "prometheus"
+              # Service name = <helm-release>-kube-prometheus-prometheus
+              # Check: kubectl -n monitoring get svc | grep prometheus
+              serverAddress: "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090"
+              query: 'sum(vllm:num_requests_waiting{namespace="llm-demo"})'
+            target:
+              # KServe currently treats this as AverageValue (per-replica)
+              type: Value
+              value: "2"
+
+    model:
+      modelFormat:
+        name: huggingface
+      args:
+        - --model_name=qwen2.5-0.5b-instruct
+        - --max-model-len=4096
+        - --gpu-memory-utilization=0.85
+        - --dtype=bfloat16
+      storageUri: hf://Qwen/Qwen2.5-0.5B-Instruct
+      resources:
+        requests:
+          cpu: "2"
+          memory: 4Gi
+          nvidia.com/gpu: "1"
+        limits:
+          cpu: "2"
+          memory: 6Gi
+          nvidia.com/gpu: "1"
+---
+# ---------------------------------------------------------------
+# 2) PodMonitor - this is what actually makes Prometheus scrape.
+#    kube-prometheus-stack ignores prometheus.io/* annotations.
+# ---------------------------------------------------------------
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: qwen25-05b-vllm
+  namespace: llm-demo
+  labels:
+    # Must equal your kube-prometheus-stack Helm release name.
+    # Your service is monitoring-kube-prometheus-prometheus => release "monitoring"
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - llm-demo
+  selector:
+    matchLabels:
+      serving.kserve.io/inferenceservice: qwen25-05b
+  podMetricsEndpoints:
+    # If your operator is older and rejects portNumber, use: targetPort: 8080
+    - portNumber: 8080
+      path: /metrics
+      interval: 15s
+  
+# ---
+# apiVersion: monitoring.coreos.com/v1
+# kind: ServiceMonitord
+# metadata:
+#   name: dcgm-exporter
+#   namespace: gpu-operator
+#   labels:
+#     release: monitoring
+
+# spec:
+#   namespaceSelector:
+#     matchNames:
+#       - gpu-operator
+
+#   selector:
+#     matchLabels:
+#       app: nvidia-dcgm-exporter
+
+#   endpoints:
+#     - port: metrics
+#       path: /metrics
+#       interval: 15s
