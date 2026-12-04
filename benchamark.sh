@@ -6,7 +6,7 @@ set -euo pipefail
 TARGET="${TARGET:-http://localhost:8080/openai}"
 MODEL="${MODEL:-qwen2.5-0.5b-instruct}"
 TOKENIZER="${TOKENIZER:-Qwen/Qwen2.5-0.5B-Instruct}"
-OUT="${OUT:-resultsv2}"
+OUT="${OUT:-results}"
 STAGE="${1:-all}"
 mkdir -p "$OUT"
 
